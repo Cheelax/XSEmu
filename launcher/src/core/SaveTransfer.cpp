@@ -137,3 +137,24 @@ bool SaveTransfer::restore(const Target& target, const Backup& backup, const QSt
         return fail(error, QStringLiteral("This backup belongs to another runner."));
     return install(target, package->snapshot, launcherData, {}, error);
 }
+
+QString SaveTransfer::standaloneSaves(const QString& localAppData)
+{
+    const QString saves = QDir(localAppData).filePath(QStringLiteral("victory/data/7952987A/saves"));
+    return QDir(saves).isEmpty(QDir::Dirs | QDir::NoDotAndDotDot) ? QString() : saves;
+}
+
+bool SaveTransfer::installMissing(const Target& target, const QList<Saves::Snapshot>& snapshots, qsizetype* installed, QString* error)
+{
+    if (!target.format)
+        return fail(error, QStringLiteral("This runner doesn't have a verified GTA VI save format."));
+    for (const auto& snapshot : snapshots) {
+        if (SaveStore::exists(target.root, *target.format, snapshot.name))
+            continue;
+        if (!SaveStore::write(target.root, *target.format, snapshot, error))
+            return false;
+        if (installed)
+            ++*installed;
+    }
+    return true;
+}

@@ -34,8 +34,9 @@ private:
     void exportZip(const SaveTransfer::Target& source, const SaveStore::Entry& entry);
     void chooseImportSource();
     void importSaves(bool folder);
+    void importStandalone(const QString& path);
     void chooseTarget(const QString& title, const QString& description, const QString& excludedRunner,
-                      std::function<void(SaveTransfer::Target)> choose);
+                      std::function<void(SaveTransfer::Target)> choose, bool replaces = true);
     void runJob(const QString& title, const QString& success, const QStringList& involved, Job job);
     void showProgress(qint64 done, qint64 total);
 

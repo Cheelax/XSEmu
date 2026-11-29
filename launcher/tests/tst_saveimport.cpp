@@ -89,6 +89,7 @@ private slots:
     void preservesPreviousSlotBeforeImport();
     void doesNotFallBackFromInvalidShareMetadata();
     void rejectsAmbiguousAndUnrecognizedFolders();
+    void copiesOnlyMissingStandaloneSlots();
 };
 
 void TestSaveImport::importsKnownCoreLayout_data()
@@ -243,6 +244,53 @@ void TestSaveImport::rejectsAmbiguousAndUnrecognizedFolders()
     QVERIFY(flatCore(work.filePath(u"copies/provider-two/Player"_s)));
     QVERIFY(!SaveImport::read(work.filePath(u"copies"_s), {}, &error));
     QVERIFY2(error.contains(u"multiple providers"_s), qPrintable(error));
+}
+
+void TestSaveImport::copiesOnlyMissingStandaloneSlots()
+{
+    QTemporaryDir work;
+    QVERIFY(work.isValid());
+    const QString local = work.filePath(u"local"_s);
+    QVERIFY(SaveTransfer::standaloneSaves(local).isEmpty());
+    QVERIFY(QDir().mkpath(local + u"/victory/data/7952987A/saves"_s));
+    QVERIFY(SaveTransfer::standaloneSaves(local).isEmpty());
+
+    const QString provider = local + u"/victory/data/7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a"_s;
+    const SaveTransfer::Target legacy{u"victory"_s, provider, SaveStore::Format::Victory};
+    const Saves::Snapshot oldPlayer{kPlayer, kDisplay, {}, {{kPayload, "legacy player"}}};
+    const Saves::Snapshot progress{u"SARC0000"_s, kDisplay, {}, {{kHeader, kHeaderBytes}, {kPayload, kPayloadBytes}}};
+    QString error;
+    QVERIFY2(SaveStore::write(legacy.root, *legacy.format, oldPlayer, &error), qPrintable(error));
+    QVERIFY2(SaveStore::write(legacy.root, *legacy.format, progress, &error), qPrintable(error));
+    QVERIFY(put(local + u"/victory/cache/boot.bin"_s, "not a save"));
+    QVERIFY(put(local + u"/victory/data/7952987A/temp/crash.dmp"_s, "not a save"));
+
+    const QString saves = SaveTransfer::standaloneSaves(local);
+    QCOMPARE(saves, local + u"/victory/data/7952987A/saves"_s);
+    const SaveTransfer::Target target{u"victory-nvidia"_s, work.filePath(u"runner/data/7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a"_s),
+                                      SaveStore::Format::Victory};
+    const Saves::Snapshot newPlayer{kPlayer, kDisplay, {}, {{kPayload, "fresh player"}}};
+    QVERIFY2(SaveStore::write(target.root, *target.format, newPlayer, &error), qPrintable(error));
+
+    const auto imported = SaveImport::read(saves, {}, &error);
+    QVERIFY2(imported, qPrintable(error));
+    QCOMPARE(imported->size(), 2);
+    qsizetype installed = 0;
+    QVERIFY2(SaveTransfer::installMissing(target, *imported, &installed, &error), qPrintable(error));
+    QCOMPARE(installed, 1);
+    const auto kept = SaveStore::read(target.root, *target.format, kPlayer, &error);
+    QVERIFY2(kept, qPrintable(error));
+    QCOMPARE(kept->blobs, newPlayer.blobs);
+    const auto copied = SaveStore::read(target.root, *target.format, u"SARC0000"_s, &error);
+    QVERIFY2(copied, qPrintable(error));
+    QCOMPARE(copied->blobs, progress.blobs);
+    const auto source = SaveStore::read(legacy.root, *legacy.format, kPlayer, &error);
+    QVERIFY2(source, qPrintable(error));
+    QCOMPARE(source->blobs, oldPlayer.blobs);
+
+    installed = 0;
+    QVERIFY2(SaveTransfer::installMissing(target, *imported, &installed, &error), qPrintable(error));
+    QCOMPARE(installed, 0);
 }
 
 QTEST_GUILESS_MAIN(TestSaveImport)

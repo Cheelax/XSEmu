@@ -258,6 +258,19 @@ void SavesPage::chooseImportSource()
     auto* dialog = new Dialog(window(), 480);
     dialog->setTitle(QStringLiteral("Import saves"));
     dialog->body()->addWidget(wrapped(QStringLiteral("Choose a save ZIP or folder from XSEmu, a VIctory runner, or Xbox connected storage. The launcher detects the format and leaves the source untouched.")));
+    const QString standalone = SaveTransfer::standaloneSaves(Paths::localAppDataDir());
+    if (!standalone.isEmpty()) {
+        auto* row = new QHBoxLayout;
+        row->addWidget(wrapped(QStringLiteral("Saves were found from a VIctory runner used outside the launcher.")), 1);
+        auto* copy = new Button(QStringLiteral("Copy missing slots…"), Button::Variant::Secondary, Button::Size::Small);
+        copy->setObjectName(QStringLiteral("importStandaloneSaves"));
+        row->addWidget(copy);
+        dialog->body()->addLayout(row);
+        connect(copy, &Button::clicked, this, [this, dialog, standalone] {
+            dialog->dismiss();
+            importStandalone(standalone);
+        });
+    }
     auto* cancel = new Button(QStringLiteral("Cancel"), Button::Variant::Secondary);
     auto* folder = new Button(QStringLiteral("Choose folder…"), Button::Variant::Secondary);
     auto* zip = new Button(QStringLiteral("Choose ZIP…"), Button::Variant::Primary);
@@ -302,8 +315,27 @@ void SavesPage::importSaves(bool folder)
     });
 }
 
+void SavesPage::importStandalone(const QString& path)
+{
+    chooseTarget(QStringLiteral("Copy missing slots"), QStringLiteral("Copy the slots the runner doesn't have yet from %1. Slots it already has "
+                                                                     "and the source folder stay as they are.").arg(QDir::toNativeSeparators(path)), {},
+                 [this, path](SaveTransfer::Target target) {
+        runJob(QStringLiteral("Reading saves"), QStringLiteral("Copied the missing slots to %1.").arg(runnerName(target.runner)),
+               {target.runner}, [target, path](const Saves::Progress& progress) {
+            QString error;
+            const auto saves = SaveImport::read(path, progress, &error);
+            if (!saves)
+                return error;
+            qsizetype installed = 0;
+            if (SaveTransfer::installMissing(target, *saves, &installed, &error))
+                return QString();
+            return installed == 0 ? error : QStringLiteral("Copy stopped after %1 slots: %2").arg(installed).arg(error);
+        });
+    }, false);
+}
+
 void SavesPage::chooseTarget(const QString& title, const QString& description, const QString& excludedRunner,
-                             std::function<void(SaveTransfer::Target)> choose)
+                             std::function<void(SaveTransfer::Target)> choose, bool replaces)
 {
     auto* dialog = new Dialog(window(), 480);
     dialog->setTitle(title);
@@ -319,7 +351,8 @@ void SavesPage::chooseTarget(const QString& title, const QString& description, c
     auto* combo = SettingsKit::dropdown(names, names.value(0).second, 240);
     combo->setObjectName(QStringLiteral("saveDestination"));
     dialog->body()->addWidget(combo);
-    dialog->body()->addWidget(new InfoNote(QStringLiteral("If the runner has a matching slot, the launcher verifies a backup before replacing it.")));
+    if (replaces)
+        dialog->body()->addWidget(new InfoNote(QStringLiteral("If the runner has a matching slot, the launcher verifies a backup before replacing it.")));
     auto* cancel = new Button(QStringLiteral("Cancel"), Button::Variant::Secondary);
     auto* apply = new Button(QStringLiteral("Continue"), Button::Variant::Primary);
     apply->setObjectName(QStringLiteral("continueSaveOperation"));

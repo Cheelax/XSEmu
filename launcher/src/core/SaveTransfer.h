@@ -25,5 +25,10 @@ bool install(const Target& target, const Saves::Snapshot& snapshot, const QStrin
              const Saves::Progress& progress, QString* error);
 bool restore(const Target& target, const Backup& backup, const QString& launcherData,
              const Saves::Progress& progress, QString* error);
+// The saves folder of a VIctory runner used outside the launcher (<local app data>/victory/data), or
+// empty when it has no saves.
+QString standaloneSaves(const QString& localAppData);
+// Installs only the slots the target doesn't have yet; the slots it has stay as they are.
+bool installMissing(const Target& target, const QList<Saves::Snapshot>& snapshots, qsizetype* installed, QString* error);
 
 }

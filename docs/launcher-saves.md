@@ -6,6 +6,8 @@ Use **Transfer** to copy a slot to another supported runner, or **Share ZIP** to
 
 Use **Import saves** and choose a ZIP or a folder. Select the destination runner. The launcher detects the format, imports the slots from a single save provider, and leaves the source untouched. If a folder contains more than one provider, choose the specific profile or save folder instead.
 
+If you ran a VIctory runner outside the launcher, its saves stay in `%LOCALAPPDATA%/victory/data`. When that folder has GTA VI saves, **Import saves** offers **Copy missing slots**. It copies only the slots the destination runner doesn't have yet, from the `saves` folder only. Slots the runner already has, including the ones the game creates on first boot, stay as they are. To replace one of those, use **Choose folder** on the same `saves` folder instead.
+
 Keep the game and runner closed during a transfer, import or restore. When a slot already exists at the destination, the launcher writes and verifies a backup before publishing the new slot. **Restore** copies that backup back and makes a new backup of the slot it replaces. Backups are grouped under the runner and save folder that they came from. A slot transfer doesn't copy other slots, including settings or player containers.
 
 ## Import formats
